@@ -1,0 +1,30 @@
+# Python virtual environment
+crewai_env/
+venv/
+env/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables
+.env
+.env.local
+
+# IDE specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+
+# Database files
+*.sqlite3
+db/
+
+# Logs
+*.log
