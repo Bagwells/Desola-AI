@@ -64,11 +64,7 @@ class QueryResponse(BaseModel):
 
 
 # Initialize specialized tools
-website_search = WebsiteSearchTool(
-    name="WebsiteSearch",
-    description="Searches specific websites for information",
-    website_url="www.google.com/"  # Base tool, URL will be set per use
-)
+website_search = WebsiteSearchTool()
 
 bing_search = WebsiteSearchTool(
     website_url="https://www.bing.com/",
@@ -80,10 +76,21 @@ search_tool = SerperDevTool()
 
 
 # Initialize weather-specific tools
-weather_search = WebsiteSearchTool(
+weather_search = ScrapeWebsiteTool(
     name="WeatherSearch",
     description="Searches for weather information across multiple sources",
-    website_url="https://www.google.com/search?q=weather"  # Using Google search as a fallback
+    website_url="https://www.google.com/"  # Using Google search as a fallback
+)
+
+Foreca_search = ScrapeWebsiteTool(
+    name="WeatherSearch",
+    description="Searches for weather information across multiple sources",
+    website_url="https://www.foreca.com/"  # Using Google search as a fallback
+)
+Msn_search = ScrapeWebsiteTool(
+    name="WeatherSearch",
+    description="Searches for weather information across multiple sources",
+    website_url="https://www.foreca.com/"  # Using Google search as a fallback
 )
 
 news_search = WebsiteSearchTool(
@@ -110,14 +117,13 @@ weather_tools = [
     weather_search,
     news_search,
     bing_search,  # Using bing_search instance for general web searches
-    search_tool
+    search_tool,
+    Foreca_search,
+    Msn_search
 ]
 
 desola_tools = [
-    desola_search,
-    website_search,
-    bing_search,
-    search_tool
+    desola_search
 ]
 
 # Flatten tools for assistant
@@ -137,7 +143,10 @@ assistant = Agent(
     "the most appropriate agent handles each query, and you provide comprehensive answers for general questions.",
     allow_delegation=True,
     verbose=True,
-    tools=all_tools  # Using flattened list of all tools
+    tools=all_tools, 
+    memory=True, 
+    memory_window=10,  
+    memory_max_tokens=2048 
 )
 
 # weather_agent = Agent(
@@ -173,33 +182,36 @@ conversation_task = Task(
         "2. Research relevant information using available tools when needed. "
         "3. Generate a clear, concise, and accurate response. "
         "4. Provide examples or additional context when it would be helpful."
+        "5. You should be as humane as you can be with your responses"
     ),
     expected_output="A well-crafted response that directly addresses the user's query.",
     agent=assistant
 )
 
-# weather_task = Task(
-#     description=(
-#         "Handle weather-related queries only. '{query}' "
-#         "1. Analyze if the query is weather-related. "
-#         "2. If not weather-related, delegate to the appropriate agent. "
-#         "3. For weather queries, provide accurate forecast and conditions."
-#     ),
-#     expected_output="Weather information or delegation to appropriate agent",
-#     agent=weather_agent
-# )
+weather_task = Task(
+    description=(
+        "Handle weather-related queries only. '{query}' "
+        "1. Analyze if the query is weather-related. "
+        "2. If not weather-related, delegate to the appropriate agent. "
+        "3. For weather queries, provide accurate forecast and conditions."
+    ),
+    expected_output="Weather information or delegation to appropriate agent",
+    agent=assistant,
+    tools=weather_tools
+)
 
 
-# desola_task = Task(
-#     description=(
-#         "Handle Desola Travels specific queries: '{query}' "
-#         "1. Analyze if the query is related to Desola Travels services. "
-#         "2. Provide accurate information about travel services, bookings, and packages. "
-#         "3. For non-Desola queries, allow other agents to handle them."
-#     ),
-#     expected_output="Desola Travels specific information or delegation to appropriate agent",
-#     agent=desola_agent
-# )
+desola_task = Task(
+    description=(
+        "Handle Desola Travels specific queries: '{query}' "
+        "1. Analyze if the query is related to Desola Travels services. "
+        "2. Provide accurate information about travel services, bookings, and packages. "
+        "3. For non-Desola queries, allow other agents to handle them."
+    ),
+    expected_output="Desola Travels specific information or delegation to appropriate agent",
+    agent=assistant,
+    tools=desola_tools
+)
 
 # Create the crew with the AI Conversation Specialist as the primary agent
 assistant_crew = Crew(
@@ -241,7 +253,7 @@ async def process_query(request: QueryRequest):
     except Exception as e:
         logging.error(f"Error in process_query: {str(e)}")
         return QueryResponse(
-            response=f"Error processing request: {str(e)}",
+            response=f"Error processing user's request. Please try again...",
             status="error",
             agent_used="none",
             tools_used=False
